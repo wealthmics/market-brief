@@ -98,10 +98,29 @@ def fetch_data():
 
     results = []
 
-    for name, sym in TICKERS.items():
-        try:
-            df = raw if len(symbols) == 1 else raw[sym]
-            df = df.dropna(subset=["Close"])
+for name, sym in TICKERS.items():
+    try:
+        df = raw if len(symbols) == 1 else raw[sym]
+
+        # Retry separately if Nifty 50 data is missing
+        if name == "Nifty 50" and (
+            df.empty or "Close" not in df.columns
+        ):
+            print("Retrying Nifty 50 separately...")
+
+            df = yf.download(
+                "^NSEI",
+                start=year_start - datetime.timedelta(days=5),
+                end=as_of + datetime.timedelta(days=1),
+                auto_adjust=True,
+                progress=False,
+                threads=False
+            )
+
+        df = df.dropna(subset=["Close"])
+
+        if df.empty:
+            raise ValueError("No market data returned")
 
             # Current price = latest available close
             price      = df["Close"].iloc[-1]
