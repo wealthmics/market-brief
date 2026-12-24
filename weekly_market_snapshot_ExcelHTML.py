@@ -94,14 +94,34 @@ def fetch_data():
         auto_adjust=True,
         progress=False,
         group_by="ticker",
+        threads=False,  # one at a time: parallel downloads can lock yfinance's cache
     )
 
     results = []
 
-for name, sym in TICKERS.items():
-    try:
-        df = raw if len(symbols) == 1 else raw[sym]
-        df = df.dropna(subset=["Close"])
+    for name, sym in TICKERS.items():
+        try:
+            df = raw if len(symbols) == 1 else raw[sym]
+            df = df.dropna(subset=["Close"])
+
+            # If one index failed to download, ask for it again on its own
+            if df.empty:
+                print(f"  Retrying {name} separately...")
+                df = yf.download(
+                    [sym],
+                    start=year_start - datetime.timedelta(days=5),
+                    end=as_of + datetime.timedelta(days=1),
+                    auto_adjust=True,
+                    progress=False,
+                    group_by="ticker",
+                    threads=False,
+                )
+                if sym in df.columns.get_level_values(0):
+                    df = df[sym]
+                df = df.dropna(subset=["Close"])
+
+            if df.empty:
+                raise ValueError("No market data returned")
 
             # Current price = latest available close
             price      = df["Close"].iloc[-1]
